@@ -8,6 +8,11 @@ const getLocalDateString = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
+const sanitizeAmountInput = (raw) => {
+  const next = raw.replace(/[^\d.,]/g, '').replace(',', '.');
+  return /^\d*\.?\d{0,2}$/.test(next) ? next : null;
+};
+
 export const AddExpenseModal = () => {
   const {
     isAddModalOpen, setIsAddModalOpen,
@@ -26,6 +31,8 @@ export const AddExpenseModal = () => {
   const [date, setDate] = useState(today);
   const [isRecurring, setIsRecurring] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showCustomAdd, setShowCustomAdd] = useState(false);
+  const [customAmount, setCustomAmount] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -68,6 +75,8 @@ export const AddExpenseModal = () => {
   if (!isAddModalOpen) return null;
 
   const handleClose = () => {
+    setShowCustomAdd(false);
+    setCustomAmount('');
     setIsAddModalOpen(false);
     setEditingExpense(null);
   };
@@ -108,7 +117,20 @@ export const AddExpenseModal = () => {
     }
   };
 
-  const addQuick = (n) => setAmount(v => String((parseFloat(v) || 0) + n));
+  const addQuick = (n) => {
+    if (!Number.isFinite(n) || n <= 0) return;
+    setAmount(v => String(Math.round(((parseFloat(v) || 0) + n) * 100) / 100));
+  };
+
+  const handleCustomAdd = () => {
+    const val = Number(customAmount);
+    if (!Number.isFinite(val) || val <= 0) return;
+    addQuick(val);
+    setCustomAmount('');
+    setShowCustomAdd(false);
+  };
+
+  const isCustomValid = Number.isFinite(Number(customAmount)) && Number(customAmount) > 0;
 
   const selectedCat = categories.find(c => c.id === categoryId);
   const isDateToday = date === today;
@@ -157,8 +179,8 @@ export const AddExpenseModal = () => {
                 placeholder="0"
                 value={amount}
                 onChange={e => {
-                  const next = e.target.value.replace(/[^\d.,]/g, '').replace(',', '.');
-                  if (/^\d*\.?\d{0,2}$/.test(next)) setAmount(next);
+                  const next = sanitizeAmountInput(e.target.value);
+                  if (next !== null) setAmount(next);
                 }}
                 autoFocus
                 className="mono"
@@ -177,7 +199,7 @@ export const AddExpenseModal = () => {
               />
             </div>
             {/* Quick Amount Buttons */}
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
               {[50, 100, 200, 500].map(n => (
                 <button
                   key={n}
@@ -196,7 +218,118 @@ export const AddExpenseModal = () => {
                   }}
                 >+{n}</button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCustomAdd(v => !v);
+                  setCustomAmount('');
+                }}
+                aria-expanded={showCustomAdd}
+                style={{
+                  background: showCustomAdd ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  border: `1px solid ${showCustomAdd ? 'var(--accent)' : 'var(--border-medium)'}`,
+                  borderRadius: 'var(--radius-full)',
+                  padding: '5px 12px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: showCustomAdd ? 'var(--accent)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font)',
+                }}
+              >+ Custom</button>
             </div>
+
+            {showCustomAdd && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                marginTop: 10,
+              }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  background: 'var(--bg-surface)',
+                  border: '1.5px solid var(--accent)',
+                  borderRadius: 'var(--radius-full)',
+                  padding: '4px 10px',
+                }}>
+                  <span className="mono" style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent)' }}>+</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Custom amount to add"
+                    placeholder="123"
+                    value={customAmount}
+                    onChange={e => {
+                      const next = sanitizeAmountInput(e.target.value);
+                      if (next !== null) setCustomAmount(next);
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleCustomAdd();
+                      } else if (e.key === 'Escape') {
+                        setShowCustomAdd(false);
+                        setCustomAmount('');
+                      }
+                    }}
+                    autoFocus
+                    className="mono"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      outline: 'none',
+                      width: 72,
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCustomAdd}
+                  disabled={!isCustomValid}
+                  style={{
+                    background: 'var(--accent)',
+                    color: 'var(--text-on-accent)',
+                    border: 'none',
+                    borderRadius: 'var(--radius-full)',
+                    padding: '6px 14px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: isCustomValid ? 'pointer' : 'default',
+                    opacity: isCustomValid ? 1 : 0.45,
+                    fontFamily: 'var(--font)',
+                  }}
+                >Add</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCustomAdd(false);
+                    setCustomAmount('');
+                  }}
+                  aria-label="Cancel custom add"
+                  style={{
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-medium)',
+                    borderRadius: '50%',
+                    width: 28,
+                    height: 28,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* ── Title ── */}
@@ -262,8 +395,7 @@ export const AddExpenseModal = () => {
             <button
               type="button"
               onClick={() => {
-                setIsAddModalOpen(false);
-                setEditingExpense(null);
+                handleClose();
                 setActiveTab('categories');
               }}
               style={{

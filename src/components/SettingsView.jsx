@@ -2,14 +2,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { isFirebaseConfigured, saveUserSettingsToCloud, deleteField } from '../firebase';
 import { 
-  Cloud, 
   Download, 
   Upload, 
   Trash2, 
   Smartphone, 
-  ShieldCheck, 
   Check, 
-  Flame,
   Lock,
   LogOut,
   KeyRound,
@@ -29,10 +26,6 @@ import {
 export const SettingsView = ({ onLock }) => {
   const { 
     user, 
-    expenseSyncError,
-    settingsLoadError,
-    settingsSyncError,
-    retrySettingsSync,
     setIsAuthModalOpen,
     logoutUser,
     exportToJSON, 
@@ -147,110 +140,52 @@ export const SettingsView = ({ onLock }) => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '0 16px' }}>
-      {/* Header */}
       <div className="glass-card" style={{ padding: '18px 20px' }}>
-        <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Settings & Cloud Sync</h2>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Settings</h2>
         <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-          Manage your cloud database connection, backups, and mobile installation. All amounts are shown in INR.
+          Account, backups, lock, and install options.
         </p>
       </div>
 
-      {/* Cloud Database (Firebase) Status */}
       <div className="glass-card" style={{ padding: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Flame size={20} style={{ color: '#f59e0b' }} />
-            <h3 style={{ fontSize: '1rem', fontWeight: 700 }}>Firebase Cloud Database & Sync</h3>
-          </div>
-          <span className="badge" style={{
-            background: user ? 'rgba(16, 185, 129, 0.15)' : 'rgba(148, 163, 184, 0.15)',
-            color: user ? 'var(--color-success)' : 'var(--text-muted)'
-          }}>
-            {user ? 'Cloud Active' : 'Offline / Local'}
-          </span>
-        </div>
-
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '16px' }}>
-          {user ? (
-            <>You are logged in as <strong>{user.email}</strong>. All your expenses, custom categories, and budgets are automatically synced in real-time to your secure Cloud Firestore database.</>
-          ) : (
-            <>You are currently using <strong>Local Storage mode</strong>. Your data is stored safely in this browser on your device. Connect to Firebase to sync seamlessly between your phone and laptop.</>
-          )}
-        </p>
-
-        {(expenseSyncError || settingsLoadError || settingsSyncError) && (
-          <div role="alert" style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            padding: '10px 12px',
-            marginBottom: 16,
-            borderRadius: 'var(--radius-md)',
-            background: 'rgba(239, 68, 68, 0.1)',
-            color: 'var(--danger)',
-            fontSize: '0.82rem'
-          }}>
-            <div style={{ display: 'grid', gap: 4 }}>
-              {expenseSyncError && <span>Expenses could not load: {expenseSyncError}</span>}
-              {settingsLoadError && <span>Settings could not load: {settingsLoadError}</span>}
-              {settingsSyncError && <span>Settings could not save: {settingsSyncError}</span>}
-            </div>
-            {settingsLoadError ? (
-              <button type="button" onClick={() => window.location.reload()} className="btn btn-secondary" style={{ flexShrink: 0 }}>
-                Reload
-              </button>
-            ) : settingsSyncError ? (
-              <button type="button" onClick={retrySettingsSync} className="btn btn-secondary" style={{ flexShrink: 0 }}>
-                Retry
-              </button>
-            ) : null}
-          </div>
-        )}
-
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          {!user ? (
-            <button 
-              onClick={() => setIsAuthModalOpen(true)}
-              className="btn btn-primary"
-              style={{ fontSize: '0.85rem' }}
+        <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 12 }}>Account</h3>
+        {user ? (
+          <>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 14 }}>
+              Signed in as <strong>{user.email}</strong>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm(`Sign out of ${user.email}?`)) {
+                  logoutUser();
+                }
+              }}
+              className="btn btn-secondary"
+              style={{
+                fontSize: '0.85rem',
+                padding: '9px 16px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                borderColor: 'var(--danger)',
+                color: 'var(--danger)',
+                cursor: 'pointer'
+              }}
             >
-              <Cloud size={16} />
-              <span>Connect Firebase Account</span>
+              <LogOut size={16} />
+              <span>Sign Out</span>
             </button>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '100%' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem', color: 'var(--color-success)' }}>
-                <ShieldCheck size={18} />
-                <span>Cloud Firestore Security Rules active (per-user private database)</span>
-              </div>
-              <div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm(`Are you sure you want to sign out of ${user.email}?`)) {
-                      logoutUser();
-                    }
-                  }}
-                  className="btn btn-secondary"
-                  style={{
-                    fontSize: '0.85rem',
-                    padding: '9px 16px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    borderColor: 'var(--danger)',
-                    color: 'var(--danger)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <LogOut size={16} />
-                  <span>Sign Out ({user.email})</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+          </>
+        ) : (
+          <button
+            onClick={() => setIsAuthModalOpen(true)}
+            className="btn btn-primary"
+            style={{ fontSize: '0.85rem' }}
+          >
+            Sign in
+          </button>
+        )}
       </div>
 
       {/* Mobile App Installation Guide (PWA) */}

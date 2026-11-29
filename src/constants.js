@@ -8,6 +8,35 @@ export const DEFAULT_CATEGORIES = [
   { id: 'cat-misc', name: 'Miscellaneous', icon: '📦', color: '#64748b', budget: 2000 },
 ];
 
+export const getExpenseTimestamp = (expense) => {
+  const fromMs = Number(expense?.createdAtMs);
+  if (Number.isFinite(fromMs) && fromMs > 0) return fromMs;
+
+  const fromCreatedAt = Date.parse(expense?.createdAt || '');
+  if (Number.isFinite(fromCreatedAt) && fromCreatedAt > 0) return fromCreatedAt;
+
+  const dateValue = expense?.date;
+  if (typeof dateValue === 'string' && dateValue) {
+    const fromDate = Date.parse(`${dateValue}T00:00:00`);
+    if (Number.isFinite(fromDate)) return fromDate;
+  }
+
+  return 0;
+};
+
+export const compareExpensesNewestFirst = (a, b) => {
+  const dateCompare = String(b?.date || '').localeCompare(String(a?.date || ''));
+  if (dateCompare !== 0) return dateCompare;
+
+  const timeCompare = getExpenseTimestamp(b) - getExpenseTimestamp(a);
+  if (timeCompare !== 0) return timeCompare;
+
+  return String(b?.id || '').localeCompare(String(a?.id || ''));
+};
+
+export const sortExpensesNewestFirst = (expenses = []) =>
+  [...expenses].sort(compareExpensesNewestFirst);
+
 export const normalizePaymentMethod = (method) => {
   const value = String(method || '').toLowerCase();
   if (!value) return 'upi';

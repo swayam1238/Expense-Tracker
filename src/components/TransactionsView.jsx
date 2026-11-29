@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { PAYMENT_METHODS } from '../constants';
+import { PAYMENT_METHODS, compareExpensesNewestFirst, getExpenseTimestamp } from '../constants';
 import { 
   Search, 
   Filter, 
@@ -43,11 +43,17 @@ export const TransactionsView = () => {
     });
 
     return [...filtered].sort((a, b) => {
-      if (sortBy === 'date-desc') return new Date(b.date) - new Date(a.date);
-      if (sortBy === 'date-asc') return new Date(a.date) - new Date(b.date);
-      if (sortBy === 'amount-desc') return b.amount - a.amount;
-      if (sortBy === 'amount-asc') return a.amount - b.amount;
-      return 0;
+      if (sortBy === 'date-desc') return compareExpensesNewestFirst(a, b);
+      if (sortBy === 'date-asc') return compareExpensesNewestFirst(b, a);
+      if (sortBy === 'amount-desc') {
+        const amountCompare = (b.amount || 0) - (a.amount || 0);
+        return amountCompare !== 0 ? amountCompare : compareExpensesNewestFirst(a, b);
+      }
+      if (sortBy === 'amount-asc') {
+        const amountCompare = (a.amount || 0) - (b.amount || 0);
+        return amountCompare !== 0 ? amountCompare : compareExpensesNewestFirst(a, b);
+      }
+      return getExpenseTimestamp(b) - getExpenseTimestamp(a);
     });
   }, [expenses, selectedMonth, searchLower, selectedCat, selectedPayment, sortBy]);
 

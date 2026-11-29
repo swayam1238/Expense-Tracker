@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { 
   DEFAULT_CATEGORIES,
-  normalizePaymentMethod
+  normalizePaymentMethod,
+  sortExpensesNewestFirst
 } from '../constants';
 import { 
   isFirebaseConfigured, 
@@ -136,11 +137,13 @@ export const AppProvider = ({ children }) => {
 
   const [expenses, setExpenses] = useState(() => {
     const parsed = readStoredJson(LOCAL_STORAGE_EXPENSES_KEY, []);
-    return Array.isArray(parsed) ? parsed.filter(exp => exp && typeof exp === 'object').map(exp => ({
-      ...exp,
-      amount: Number(exp.amount) || 0,
-      paymentMethod: normalizePaymentMethod(exp.paymentMethod)
-    })) : [];
+    return Array.isArray(parsed)
+      ? sortExpensesNewestFirst(parsed.filter(exp => exp && typeof exp === 'object').map(exp => ({
+        ...exp,
+        amount: Number(exp.amount) || 0,
+        paymentMethod: normalizePaymentMethod(exp.paymentMethod)
+      })))
+      : [];
   });
 
   const lastPersistedSettingsRef = useRef('');
@@ -208,11 +211,11 @@ export const AppProvider = ({ children }) => {
 
     const unsubExpenses = subscribeUserExpenses(user.uid, (cloudExpenses, error) => {
       setExpenseSyncError(error?.message || '');
-      setExpenses((cloudExpenses || []).map(exp => ({
+      setExpenses(sortExpensesNewestFirst((cloudExpenses || []).map(exp => ({
         ...exp,
         amount: Number(exp.amount) || 0,
         paymentMethod: normalizePaymentMethod(exp.paymentMethod)
-      })));
+      }))));
       setCloudSynced(true);
     });
 
@@ -334,12 +337,14 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   const addExpense = useCallback(async (expenseData) => {
+    const createdAtMs = Date.now();
     const newExpense = {
       ...expenseData,
       paymentMethod: normalizePaymentMethod(expenseData.paymentMethod),
-      id: 'exp-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6),
+      id: 'exp-' + createdAtMs + '-' + Math.random().toString(36).substr(2, 6),
       amount: parseFloat(expenseData.amount) || 0,
-      createdAt: new Date().toISOString()
+      createdAt: new Date(createdAtMs).toISOString(),
+      createdAtMs
     };
 
     if (user && isFirebaseConfigured()) {
@@ -347,17 +352,21 @@ export const AppProvider = ({ children }) => {
       if (cloudId) newExpense.id = cloudId;
     }
 
-    setExpenses(prev => prev.some(exp => exp.id === newExpense.id) ? prev : [newExpense, ...prev]);
+    setExpenses(prev => sortExpensesNewestFirst(
+      prev.some(exp => exp.id === newExpense.id) ? prev : [newExpense, ...prev]
+    ));
     return newExpense;
   }, [user]);
 
   const batchAddExpenses = useCallback(async (expensesList) => {
-    const prepared = expensesList.map(item => ({
+    const createdAtMs = Date.now();
+    const prepared = expensesList.map((item, index) => ({
       ...item,
       paymentMethod: normalizePaymentMethod(item.paymentMethod),
-      id: 'exp-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6),
+      id: 'exp-' + createdAtMs + '-' + index + '-' + Math.random().toString(36).substr(2, 6),
       amount: parseFloat(item.amount) || 0,
-      createdAt: new Date().toISOString()
+      createdAt: new Date(createdAtMs - index).toISOString(),
+      createdAtMs: createdAtMs - index
     }));
 
     if (user && isFirebaseConfigured()) {
@@ -369,7 +378,7 @@ export const AppProvider = ({ children }) => {
 
     setExpenses(prev => {
       const existingIds = new Set(prev.map(exp => exp.id));
-      return [...prepared.filter(item => !existingIds.has(item.id)), ...prev];
+      return sortExpensesNewestFirst([...prepared.filter(item => !existingIds.has(item.id)), ...prev]);
     });
     return prepared.length;
   }, [user]);

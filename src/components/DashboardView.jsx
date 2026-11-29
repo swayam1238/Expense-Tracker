@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { normalizePaymentMethod } from '../constants';
+import { normalizePaymentMethod, sortExpensesNewestFirst } from '../constants';
 import { Plus, TrendingDown, Wallet, PiggyBank, CreditCard } from 'lucide-react';
 import { ChartTypeControl, ExpenseChart } from './ExpenseChart';
 
@@ -12,7 +12,7 @@ export const DashboardView = () => {
 
   // Filter by selected month
   const monthlyExpenses = useMemo(() =>
-    expenses.filter(e => e.date?.startsWith(selectedMonth)), [expenses, selectedMonth]);
+    sortExpensesNewestFirst(expenses.filter(e => e.date?.startsWith(selectedMonth))), [expenses, selectedMonth]);
 
   // All expenses (savings included for pie chart)
   const regularExpenses = useMemo(() =>

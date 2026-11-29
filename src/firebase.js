@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { sortExpensesNewestFirst } from './constants';
 import { 
   getAuth, 
   signInWithPopup, 
@@ -109,6 +110,7 @@ const mapExpenseDoc = (expenseDoc) => {
     ...data,
     amount: Number(data.amount) || 0,
     createdAt: toPlainValue(data.createdAt),
+    createdAtMs: Number(data.createdAtMs) || Date.parse(toPlainValue(data.createdAt) || '') || 0,
     updatedAt: toPlainValue(data.updatedAt)
   };
 };
@@ -121,8 +123,7 @@ const sanitizeForFirestore = (data = {}) => {
   return clean;
 };
 
-const sortExpensesByDate = (expenses) =>
-  [...expenses].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+const mapExpenseSnapshot = (snapshot) => sortExpensesNewestFirst(snapshot.docs.map(mapExpenseDoc));
 
 // Firestore Helpers (Per-user Isolation)
 export const subscribeUserExpenses = (userId, callback) => {
@@ -140,7 +141,7 @@ export const subscribeUserExpenses = (userId, callback) => {
     }, (error) => {
       console.error('Error fetching expenses from Firestore:', error);
       if (targetQuery !== colRef) {
-        listen(colRef, (snapshot) => sortExpensesByDate(snapshot.docs.map(mapExpenseDoc)));
+        listen(colRef, mapExpenseSnapshot);
       } else {
         callback([], error);
       }
@@ -149,7 +150,7 @@ export const subscribeUserExpenses = (userId, callback) => {
 
   listen(
     query(colRef, orderBy('date', 'desc')),
-    (snapshot) => snapshot.docs.map(mapExpenseDoc)
+    mapExpenseSnapshot
   );
 
   return () => activeUnsubscribe();
@@ -158,9 +159,12 @@ export const subscribeUserExpenses = (userId, callback) => {
 export const addExpenseToCloud = async (userId, expenseData) => {
   if (!db || !userId) throw new Error('Firestore is not initialized. Check the Firebase configuration.');
   const colRef = collection(db, 'users', userId, 'expenses');
+  const createdAt = expenseData.createdAt || new Date().toISOString();
+  const createdAtMs = Number(expenseData.createdAtMs) || Date.parse(createdAt) || Date.now();
   const docRef = await addDoc(colRef, {
     ...sanitizeForFirestore(expenseData),
-    createdAt: serverTimestamp()
+    createdAt,
+    createdAtMs
   });
   return docRef.id;
 };
@@ -176,9 +180,12 @@ export const addExpensesToCloudBatch = async (userId, expensesList = []) => {
     const batch = writeBatch(db);
     chunk.forEach((item) => {
       const docRef = doc(colRef);
+      const createdAt = item.createdAt || new Date().toISOString();
+      const createdAtMs = Number(item.createdAtMs) || Date.parse(createdAt) || Date.now();
       batch.set(docRef, {
         ...sanitizeForFirestore(item),
-        createdAt: serverTimestamp()
+        createdAt,
+        createdAtMs
       });
       ids.push(docRef.id);
     });
