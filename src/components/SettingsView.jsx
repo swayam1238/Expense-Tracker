@@ -6,6 +6,7 @@ import {
   Upload, 
   Trash2, 
   Smartphone, 
+  ShieldCheck,
   Check, 
   Lock,
   LogOut,
